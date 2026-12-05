@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0C1A34" />
+<title>邦达AI·智能客户跟进系统</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1830'/%3E%3Cpath d='M8 16.5 16 10l8 6.5' stroke='%23e3c55c' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11 15.5V22h10v-6.5' stroke='%23e3c55c' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --navy-950:#081326;--navy-900:#0b1830;--navy-800:#102a4c;--navy-700:#16395f;--navy-600:#1e4d7d;
+    --gold-500:#c9a227;--gold-400:#e3c55c;--gold-100:#f7efd4;
+    --bg:#f4f5f7;--card:#fff;--ink:#16202e;--ink2:#5a6675;--ink3:#8d98a6;--line:#e8ebf0;
+    --ok:#17916b;--bad:#d64545;--warn:#e08a2e;
+    --r:16px;--tabbar:54px;
+    --shadow-sm:0 1px 2px #1020380a,0 1px 3px #1020380f;
+    --shadow-md:0 4px 16px #10203814;
+    --shadow-lg:0 12px 40px #0b183024;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:#dfe4ea;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{
+    position:relative;max-width:480px;min-height:100vh;margin:0 auto;background:var(--bg);
+    box-shadow:0 0 60px rgba(8,19,38,.18);overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
+  ::-webkit-scrollbar{width:0;height:0}
+
+  /* ---------- 通用 ---------- */
+  .page{padding-bottom:calc(var(--tabbar) + 24px);min-height:100vh}
+  .hd{
+    position:sticky;top:0;z-index:30;
+    background:linear-gradient(135deg,var(--navy-900) 0%,var(--navy-800) 62%,var(--navy-700) 100%);
+    color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 14px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .hd .back{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#ffffff14;flex:0 0 auto}
+  .hd h1{font-size:17px;font-weight:650;margin:0;letter-spacing:.2px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hd .act{display:flex;gap:8px;align-items:center}
+  .icon-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#ffffff14}
+  .hd .sub{font-size:11px;color:#ffffff8f;font-weight:400;margin-top:2px}
+  .body{padding:14px 14px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm)}
+  .sec-title{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 10px}
+  .sec-title h2{font-size:14px;font-weight:650;margin:0;color:var(--ink)}
+  .sec-title .more{font-size:12px;color:var(--ink3)}
+  .muted{color:var(--ink3)}
+  .row{display:flex;align-items:center}
+  .grow{flex:1;min-width:0}
+  .ellip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .badge{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:650;letter-spacing:.3px}
+  .lv-A{background:#fbe9ea;color:#c23b3b}
+  .lv-B{background:var(--gold-100);color:#9a7715}
+  .lv-C{background:#eef1f5;color:#7b8794}
+  .lv-待补充{background:#f2f4f7;color:#9aa5b1;border:1px dashed #cfd6de}
+  .st{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid transparent}
+  .st-未进店{color:#8d98a6;background:#f3f5f8;border-color:#e4e9ef}
+  .st-已进店{color:#1e4d7d;background:#eaf1f8;border-color:#dbe7f3}
+  .st-跟进中{color:#a86a12;background:#fdf3e2;border-color:#f6e3c3}
+  .st-已交定{color:#8a5a12;background:#fbf0d9;border-color:#f0dfb8}
+  .st-已成交{color:#17916b;background:#e7f6f0;border-color:#cdeee2}
+  .st-已流失{color:#d64545;background:#fdecec;border-color:#f8d7d7}
+  .st-无效{color:#8d98a6;background:#f3f5f8;border-color:#e4e9ef;text-decoration:line-through}
+
+  .avatar{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:650;flex:0 0 auto}
+  .avatar.sm{width:30px;height:30px;border-radius:9px;font-size:12px}
+
+  /* 客户卡片 */
+  .cust{padding:14px;display:flex;gap:12px;margin-bottom:10px}
+  .cust:active{background:#fafbfc}
+  .cust .name{font-size:15.5px;font-weight:640;display:flex;align-items:center;gap:6px}
+  .cust .meta{font-size:12px;color:var(--ink3);margin-top:3px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cust .line2{margin-top:8px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+  .tag{font-size:11px;color:var(--ink2);background:#f4f6f9;border-radius:6px;padding:2px 6px}
+  .arrow{color:#c4ccd6;flex:0 0 auto;display:grid;place-items:center}
+
+  /* 筛选 */
+  .searchbar{padding:12px 14px 4px}
+  .search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;box-shadow:var(--shadow-sm)}
+  .search input{border:0;outline:0;background:none;flex:1;font-size:14px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 14px 4px;scrollbar-width:none}
+  .chip{flex:0 0 auto;font-size:12.5px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 13px;transition:.15s}
+  .chip.on{background:var(--navy-800);border-color:var(--navy-800);color:#fff;font-weight:600}
+  .chips.mini{padding:8px 14px 2px}
+  .chips.mini .chip{padding:3px 10px;font-size:11.5px;border-radius:8px}
+
+  /* 首页 */
+  .home-hd{background:linear-gradient(150deg,var(--navy-950) 0%,var(--navy-800) 58%,var(--navy-600) 128%);padding:calc(14px + env(safe-area-inset-top)) 16px 58px;color:#fff;position:relative;overflow:hidden}
+  .home-hd:after{content:"";position:absolute;width:230px;height:230px;right:-90px;top:-110px;border-radius:50%;background:radial-gradient(circle,#e3c55c33,#e3c55c00 70%)}
+  .home-hd .hi{font-size:12px;color:#ffffffa8}
+  .home-hd .nm{font-size:21px;font-weight:680;margin-top:4px;letter-spacing:.3px}
+  .home-hd .store{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:11.5px;color:#ffffffc7;background:#ffffff1a;border:1px solid #ffffff24;padding:3px 9px;border-radius:999px}
+  .stat-grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:-44px 14px 0}
+  .stat{background:#fff;border-radius:14px;padding:13px 10px;text-align:center;box-shadow:var(--shadow-md)}
+  .stat .n{font-size:20px;font-weight:700;letter-spacing:-.4px}
+  .stat .n small{font-size:11px;font-weight:500;color:var(--ink3);margin-left:1px}
+  .stat .l{font-size:11px;color:var(--ink3);margin-top:2px}
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 10px}
+  .quick a{display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 0;border-radius:12px}
+  .quick a:active{background:#f4f6f9}
+  .quick .qi{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--gold-100);color:var(--navy-700)}
+  .quick span{font-size:11.5px;color:var(--ink2)}
+
+  .todo{padding:14px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+  .todo:last-child{border-bottom:0}
+  .todo .t{font-size:13.5px;font-weight:600}
+  .todo .d{font-size:11.5px;color:var(--ink3);margin-top:3px}
+  .overdue{color:var(--bad);font-weight:600}
+  .empty{padding:44px 20px;text-align:center;color:var(--ink3);font-size:13px}
+
+  /* 详情 */
+  .dt-hd{background:linear-gradient(140deg,var(--navy-900),var(--navy-700));color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 18px}
+  .dt-hd .top{display:flex;align-items:center;gap:10px}
+  .dt-hd .nm{font-size:20px;font-weight:680;display:flex;align-items:center;gap:8px;margin-top:14px}
+  .dt-hd .ph{font-size:12.5px;color:#ffffff9e;margin-top:5px;letter-spacing:.5px}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:4px 0}
+  .kv .k{padding:11px 14px;border-bottom:1px solid var(--line)}
+  .kv .k:nth-child(odd){border-right:1px solid var(--line)}
+  .kv .k:last-child:nth-child(odd){border-right:0;grid-column:1/-1}
+  .kv .k b{display:block;font-size:11px;color:var(--ink3);font-weight:400;margin-bottom:3px}
+  .kv .k span{font-size:13.5px;font-weight:560}
+  .timeline{padding:4px 14px 10px}
+  .tl{position:relative;padding:0 0 18px 26px}
+  .tl:before{content:"";position:absolute;left:5px;top:6px;bottom:-2px;width:1.5px;background:var(--line)}
+  .tl:last-child:before{display:none}
+  .tl .dot{position:absolute;left:0;top:4px;width:11px;height:11px;border-radius:50%;background:#fff;border:2.5px solid var(--gold-500)}
+  .tl.first .dot{background:var(--gold-500)}
+  .tl .tt{font-size:12px;color:var(--ink3);display:flex;gap:8px;align-items:center}
+  .tl .ty{font-size:10.5px;background:#f1f4f8;border-radius:5px;padding:1px 6px;color:var(--ink2)}
+  .tl .tx{font-size:13.5px;line-height:1.55;margin-top:5px;color:var(--ink)}
+  .tl .nx{font-size:12px;color:var(--navy-600);margin-top:5px;background:#f4f8fc;border-radius:8px;padding:6px 9px;display:inline-block}
+
+  .actbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#ffffffed;backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:40}
+  .btn{flex:1;height:46px;border-radius:13px;font-size:15px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:7px}
+  .btn.primary{background:linear-gradient(135deg,var(--gold-400),var(--gold-500));color:#231a03;box-shadow:0 6px 18px #c9a2274d}
+  .btn.primary:active{transform:translateY(1px)}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink2);flex:0 0 104px}
+
+  /* 表单 */
+  .form{padding:0 14px}
+  .field{margin-top:16px}
+  .field label{display:block;font-size:12.5px;color:var(--ink2);margin:0 2px 7px;font-weight:550}
+  .field input,.field select,.field textarea{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 13px;outline:0;transition:.15s}
+  .field textarea{height:88px;padding:12px 13px;resize:none;line-height:1.5}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--navy-600);box-shadow:0 0 0 3px #1e4d7d1a}
+  .field .hint{font-size:11px;color:var(--ink3);margin:6px 2px 0}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;height:42px;border-radius:11px;border:1px solid var(--line);background:#fff;font-size:13.5px;color:var(--ink2)}
+  .seg button.on{border-color:var(--navy-800);background:var(--navy-800);color:#fff;font-weight:600}
+
+  /* 我的 */
+  .me-hd{background:linear-gradient(140deg,var(--navy-900),var(--navy-700));padding:calc(24px + env(safe-area-inset-top)) 18px 26px;color:#fff;display:flex;align-items:center;gap:14px}
+  .me-hd .avatar{width:56px;height:56px;border-radius:18px;font-size:20px;background:linear-gradient(135deg,var(--gold-400),var(--gold-500));color:#2a1f04}
+  .me-list{margin:14px;border-radius:var(--r);overflow:hidden;background:#fff;border:1px solid var(--line)}
+  .me-item{padding:15px 14px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line);font-size:14px}
+  .me-item:last-child{border-bottom:0}
+  .me-item .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#f4f6f9;color:var(--navy-700)}
+
+  /* 底部导航 */
+  .tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:calc(var(--tabbar) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,1fr);background:#ffffffF2;backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:50}
+  .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#9aa5b1;font-size:10.5px;position:relative}
+  .tab.on{color:var(--navy-800);font-weight:650}
+  .tab.on:before{content:"";position:absolute;top:0;width:22px;height:2.5px;border-radius:0 0 3px 3px;background:var(--gold-500)}
+  .tab .dot-badge{position:absolute;top:3px;right:calc(50% - 20px);min-width:15px;height:15px;border-radius:8px;background:var(--bad);color:#fff;font-size:9.5px;display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
+
+  /* 弹层 */
+  .mask{position:fixed;inset:0;background:#08132680;z-index:80;display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
+  .sheet{width:100%;max-width:480px;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 0 calc(16px + env(safe-area-inset-bottom));animation:up .22s cubic-bezier(.2,.8,.3,1);max-height:88vh;overflow:auto}
+  .sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:0 18px 12px;font-size:15px;font-weight:650}
+  .sheet .sh .x{font-size:13px;color:var(--ink3);font-weight:400}
+  @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  #toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{background:#0b1830e8;color:#fff;font-size:13.5px;padding:11px 18px;border-radius:12px;box-shadow:var(--shadow-lg);animation:tin .2s ease}
+  @keyframes tin{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+
+  .login{min-height:100vh;background:
+      radial-gradient(900px 520px at 88% -6%, #e3c55c26, transparent 62%),
+      radial-gradient(700px 520px at -10% 40%, #1e4d7d3d, transparent 65%),
+      linear-gradient(168deg,#081326 0%,#0b1830 44%,#102a4c 100%);
+    color:#fff;padding:calc(46px + env(safe-area-inset-top)) 26px 40px;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:46px;height:46px;border-radius:50%;border:1.6px solid #e3c55cd9;display:grid;place-items:center;color:var(--gold-400)}
+  .brand .t{font-size:17.5px;font-weight:680;letter-spacing:.4px}
+  .brand .s{font-size:10px;letter-spacing:3.4px;color:#e3c55cb0;margin-top:4px}
+  .login h2{font-size:34px;line-height:1.22;font-weight:750;margin:38px 0 0;letter-spacing:.5px}
+  .login h2 em{font-style:normal;color:var(--gold-400)}
+  .login .lead{font-size:13.5px;line-height:1.75;color:#ffffff9e;margin-top:16px}
+  .login .hr{height:1px;background:linear-gradient(90deg,#e3c55c8c,#e3c55c00);margin:26px 0 22px}
+  .login .lbl{font-size:12.5px;color:#e3c55ccc;display:flex;align-items:center;gap:7px;margin-bottom:14px}
+  .lf{position:relative;margin-bottom:12px}
+  .lf svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#ffffff5c}
+  .lf input{width:100%;height:52px;border-radius:13px;border:1px solid #ffffff26;background:#ffffff10;color:#fff;padding:0 14px 0 42px;font-size:15px;outline:0;transition:.18s}
+  .lf input::placeholder{color:#ffffff5c}
+  .lf input:focus{border-color:#e3c55c99;background:#ffffff17}
+  .lf .eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#ffffff6b;padding:6px}
+  .login .go{width:100%;height:52px;border-radius:13px;margin-top:14px;font-size:16px;font-weight:700;color:#231a03;background:linear-gradient(135deg,#f0d37a,#c9a227);box-shadow:0 10px 28px #c9a2275c}
+  .login .go:active{transform:translateY(1px)}
+  .login .foot{font-size:11.5px;color:#ffffff5c;text-align:center;margin-top:22px;line-height:1.9}
+  .login .foot b{color:#e3c55cb0;font-weight:500}
+  .login .demo{margin-top:auto;text-align:center;font-size:11px;color:#ffffff40;padding-top:26px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+/* ============================================================
+   邦达AI·智能客户跟进系统 —— 个人版复刻
+   数据存于本机 localStorage，无后端、不上传
+   ============================================================ */
+
+const K = { sess:'bdcrm.session.v1', data:'bdcrm.data.v1' };
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return (this._mem && this._mem[k] !== undefined) ? this._mem[k] : d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ (this._mem ||= {})[k] = v; } }
+};
+
+const LEVELS = ['A','B','C','待补充'];
+const STATUSES = ['未进店','已进店','跟进中','已交定','已成交','已流失','无效'];
+const SOURCES = ['抖音/小红书','小区推广','电话拓客','老客户介绍','自然进店','设计师转介','工长转介','装修公司','异业联盟','项目经理','中介','自媒体'];
+
+const ICONS = {
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.8"/>',
+  users:'<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-5.6 6.5-5.6s6.5 2 6.5 5.6"/><path d="M16 5.2a3.4 3.4 0 0 1 0 6.6"/><path d="M17.6 14.6c2.4.6 3.9 2.4 3.9 5.4"/>',
+  check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12.3 2.7 2.7L16.4 9"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.4 7.5-6.4s7.5 2.4 7.5 6.4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  back:'<path d="m15 5-7 7 7 7"/>',
+  right:'<path d="m9 5 7 7-7 7"/>',
+  phone:'<path d="M6.6 3.5h2.7l1.5 4-2 1.3a13 13 0 0 0 6.4 6.4l1.3-2 4 1.5v2.7a2.1 2.1 0 0 1-2.3 2.1C10.4 18.6 5.4 13.6 4.5 5.8A2.1 2.1 0 0 1 6.6 3.5Z"/>',
+  wechat:'<path d="M8.8 4.2c-3.3 0-6 2.3-6 5.1 0 1.6.9 3 2.3 4l-.6 1.9 2.2-1.1c.7.2 1.4.3 2.1.3"/><path d="M21 12.6c0-2.6-2.4-4.7-5.4-4.7s-5.4 2.1-5.4 4.7 2.4 4.7 5.4 4.7c.7 0 1.3-.1 1.9-.3l2 1-.5-1.7c1.2-.9 2-2.2 2-3.7Z"/>',
+  edit:'<path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  import:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/>',
+  store:'<path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9Z"/><path d="M3 9l2-5h14l2 5"/><path d="M9 21v-6h6v6"/>',
+  shield:'<path d="M12 3 5 6v6c0 4.2 3 7.4 7 9 4-1.6 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+  chart:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  lock:'<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  eye:'<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  trash:'<path d="M4 7h16"/><path d="M9 7V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V7"/><path d="M6.6 7l.7 11.6A1.6 1.6 0 0 0 8.9 20h6.2a1.6 1.6 0 0 0 1.6-1.4L17.4 7"/><path d="M10 11.2v5.4M14 11.2v5.4"/>',
+};
+
+function ic(name, size = 20, sw = 1.8){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+}
+
+/* ---------------- 数据 ---------------- */
+const now = Date.now();
+const DAY = 864e5;
+const ago = d => now - d * DAY;
+
+function seed(){
+  const mk = (o, i) => ({ id:'c' + (i + 1), ...o });
+  const base = [
+    { name:'王海燕', gender:'女', phone:'13866214482', community:'万科城·3期', source:'抖音/小红书', level:'A', status:'已进店', budget:18, owner:'我', lastFollowAt:ago(0),
+      follows:[
+        { at:ago(0), type:'到店', text:'到店看了岩板台面样品，对深灰款比较满意，量尺时间还没定。', next:'明天再确认一次量尺时间' },
+        { at:ago(3), type:'微信', text:'发了 3 张已完工实拍图，客户回复「好看，周末来店」。', next:'周末接待到店' },
+        { at:ago(6), type:'电话', text:'首次接通，客户在对比另一家，预算 18 万左右。', next:'加微信发案例' }
+      ] },
+    { name:'李文强', gender:'男', phone:'13930285516', community:'保利天悦', source:'小区推广', level:'B', status:'跟进中', budget:12, owner:'我', lastFollowAt:ago(2),
+      follows:[
+        { at:ago(2), type:'电话', text:'客户说最近在忙装修开工，方案先放着，让月底再联系。', next:'月底回访' }
+      ] },
+    { name:'陈静', gender:'女', phone:'15188907734', community:'中骏·世界城', source:'老客户介绍', level:'A', status:'已交定', budget:26, owner:'我', lastFollowAt:ago(1),
+      follows:[
+        { at:ago(1), type:'微信', text:'定金已到账 2 万，合同约在周五下午签。', next:'周五带合同到店' },
+        { at:ago(4), type:'到店', text:'带家人到店复看，确认了柜体颜色。', next:'出报价单' }
+      ] },
+    { name:'赵鹏', gender:'男', phone:'13655418892', community:'碧桂园·天玺', source:'自然进店', level:'C', status:'未进店', budget:8, owner:'我', lastFollowAt:ago(5),
+      follows:[ { at:ago(5), type:'电话', text:'留了电话，暂时只是询价，孩子上学还没定。', next:'两周后再跟' } ] },
+    { name:'刘敏', gender:'女', phone:'13771204438', community:'中海·寰宇天下', source:'设计师转介', level:'B', status:'跟进中', budget:15, owner:'我', lastFollowAt:ago(3),
+      follows:[ { at:ago(3), type:'微信', text:'设计师已对接，发了户型图和意向风格。', next:'约量尺' } ] },
+    { name:'孙浩', gender:'男', phone:'13098726651', community:'龙湖·春江郦城', source:'异业联盟', level:'A', status:'已成交', budget:32, owner:'我', lastFollowAt:ago(0),
+      follows:[
+        { at:ago(0), type:'合同', text:'合同签了，金额 31.8 万，首款已收 60%。', next:'安排生产排期' },
+        { at:ago(8), type:'到店', text:'第三次到店，确定了全屋方案。', next:'出合同' }
+      ] },
+    { name:'周婷', gender:'女', phone:'15900337782', community:'融创·未来城', source:'小区推广', level:'C', status:'已流失', budget:9, owner:'我', lastFollowAt:ago(21),
+      follows:[ { at:ago(21), type:'电话', text:'比价后选了别家，流失。', next:'' } ] },
+    { name:'吴磊', gender:'男', phone:'13388901234', community:'金科·天湖美镇', source:'工长转介', level:'B', status:'已进店', budget:14, owner:'我', lastFollowAt:ago(1),
+      follows:[ { at:ago(1), type:'到店', text:'看了两款台面，对价格还有顾虑。', next:'申请一个活动价' } ] },
+    { name:'郑雪', gender:'女', phone:'13866557720', community:'保利·中央公园', source:'抖音/小红书', level:'待补充', status:'未进店', budget:0, owner:'我', lastFollowAt:ago(7),
+      follows:[ { at:ago(7), type:'微信', text:'后台私信，已加上微信，需求还没聊出来。', next:'发问卷了解需求' } ] },
+    { name:'黄志强', gender:'男', phone:'13522118809', community:'万科·翡翠公园', source:'装修公司', level:'A', status:'跟进中', budget:22, owner:'我', lastFollowAt:ago(0),
+      follows:[ { at:ago(0), type:'上门', text:'上门量了尺，厨房异形，需要出两版方案。', next:'两天内出方案' } ] },
+    { name:'林芳', gender:'女', phone:'18622443310', community:'华润·二十四城', source:'中介', level:'B', status:'已进店', budget:11, owner:'我', lastFollowAt:ago(4),
+      follows:[ { at:ago(4), type:'到店', text:'到店看了样品，说回去和家人商量。', next:'三天后回访' } ] },
+    { name:'马涛', gender:'男', phone:'17755668891', community:'中南·熙悦', source:'项目经理', level:'C', status:'无效', budget:0, owner:'我', lastFollowAt:ago(30),
+      follows:[ { at:ago(30), type:'电话', text:'号码是空号，标记无效。', next:'' } ] }
+  ];
+  const products = ['岩板台面','全屋定制','卫浴洁具','瓷砖','木门','地板','全屋定制','岩板台面','卫浴洁具','瓷砖','木门','地板'];
+  return base.map((c, i) => mk({ createdAt: ago(20 - i), product: products[i] || '', ...c }, i));
+}
+
+let DB = store.get(K.data, null);
+if (!DB || !Array.isArray(DB.customers)) {
+  DB = { customers: seed(), seededAt: now };
+  store.set(K.data, DB);
+}
+
+const S = {
+  session: { name:'', role:'店长' },
+  filter: { status:'全部', level:'全部', q:'' },
+  modal: null,
+};
+
+function persist(){ store.set(K.data, DB); }
+
+/* ---------------- 工具 ---------------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+
+function fmtDate(ts){
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function fmtTime(ts){
+  const d = new Date(ts);
+  return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function rel(ts){
+  const diff = now - ts;
+  if (diff < 60e3) return '刚刚';
+  if (diff < 3600e3) return Math.floor(diff / 60e3) + ' 分钟前';
+  const d = Math.floor(diff / DAY);
+  if (d === 0) return '今天';
+  if (d === 1) return '昨天';
+  if (d < 7) return d + ' 天前';
+  if (d < 30) return Math.floor(d / 7) + ' 周前';
+  return fmtDate(ts);
+}
+function maskPhone(p){ return String(p).replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2'); }
+
+const AV_COLORS = ['#1e4d7d','#8a6d1f','#2f7d5b','#8c4a3f','#4a5a8c','#7a4b7d','#3d6b74','#6b5a33'];
+function avatar(c, sm){
+  const name = c.name || '客';
+  const ch = name.slice(-1);
+  let h = 0; for (const x of name) h = (h * 31 + x.charCodeAt(0)) >>> 0;
+  const bg = AV_COLORS[h % AV_COLORS.length];
+  return `<div class="avatar${sm ? ' sm' : ''}" style="background:${bg}">${esc(ch)}</div>`;
+}
+
+function toast(msg){
+  const box = document.getElementById('toast');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 1600);
+}
+
+/* ---------------- 路由 ---------------- */
+function route(){
+  const h = location.hash.replace(/^#/, '') || '/';
+  return h;
+}
+function nav(path){ location.hash = '#' + path; }
+
+function currentTab(){
+  const r = route();
+  if (r.startsWith('/m/home')) return 'home';
+  if (r.startsWith('/m/customers')) return 'customers';
+  if (r.startsWith('/m/tasks')) return 'tasks';
+  if (r.startsWith('/m/mine')) return 'mine';
+  return '';
+}
+
+/* ---------------- 视图：首页 ---------------- */
+function HomeView(){
+  const cs = DB.customers;
+  const active = cs.filter(c => ['未进店','已进店','跟进中'].includes(c.status));
+  const due = active.slice().sort((a, b) => a.lastFollowAt - b.lastFollowAt).slice(0, 4);
+  const monthDeal = cs.filter(c => c.status === '已成交').length;
+  const todayNew = cs.filter(c => now - c.createdAt < DAY).length;
+  const name = (S.session && S.session.name) || '';
+  const title = name ? name + '，今天也要把单子跟到底' : '今天也要把单子跟到底';
+
+  return `
+  <div class="page">
+    <div class="home-hd">
+      <div class="hi">${greeting()} · ${fmtDate(now)}</div>
+      <div class="nm">${esc(title)}</div>
+      <div class="store">${ic('store', 13, 1.8)} 演示门店 · 家居建材</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${active.length}<small>户</small></div><div class="l">在跟客户</div></div>
+      <div class="stat"><div class="n">${monthDeal}<small>单</small></div><div class="l">本月成交</div></div>
+      <div class="stat"><div class="n">${todayNew}<small>户</small></div><div class="l">今日新增</div></div>
+    </div>
+
+    <div class="quick">
+      <a data-act="go" data-to="/m/customers/new"><div class="qi">${ic('plus', 21)}</div><span>客户登记</span></a>
+      <a data-act="go" data-to="/m/customers"><div class="qi">${ic('users', 21)}</div><span>客户列表</span></a>
+      <a data-act="go" data-to="/m/tasks"><div class="qi">${ic('check', 21)}</div><span>待办跟进</span></a>
+      <a data-act="go" data-to="/m/mine"><div class="qi">${ic('chart', 21)}</div><span>我的数据</span></a>
+    </div>
+
+    <div class="body">
+      <div class="sec-title"><h2>今日待跟进</h2><span class="more" data-act="go" data-to="/m/tasks">全部 ${active.length} 户 ›</span></div>
+      <div class="card">
+        ${due.length ? due.map(c => `
+          <div class="todo" data-act="go" data-to="/m/customers/${c.id}">
+            ${avatar(c)}
+            <div class="grow">
+              <div class="t ellip">${esc(c.name)} <span class="tag">${esc(c.community)}</span></div>
+              <div class="d">${levelBadge(c.level)} <span class="${now - c.lastFollowAt > 3 * DAY ? 'overdue' : ''}">${rel(c.lastFollowAt)}跟进</span></div>
+            </div>
+            <div class="arrow">${ic('right', 17)}</div>
+          </div>`).join('') : `<div class="empty">今天没有待跟进，去登记一位新客户吧</div>`}
+      </div>
+
+      <div class="sec-title"><h2>经营概览</h2><span class="more">本月</span></div>
+      <div class="card" style="padding:14px">
+        ${miniBar('已成交', cs.filter(c=>c.status==='已成交').length, cs.length, '#c9a227')}
+        ${miniBar('跟进中', cs.filter(c=>c.status==='跟进中'||c.status==='已进店').length, cs.length, '#1e4d7d')}
+        ${miniBar('未进店', cs.filter(c=>c.status==='未进店').length, cs.length, '#8d98a6')}
+        ${miniBar('已流失', cs.filter(c=>c.status==='已流失').length, cs.length, '#d64545')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function greeting(){
+  const h = new Date().getHours();
+  if (h < 6) return '凌晨好';
+  if (h < 12) return '上午好';
+  if (h < 14) return '中午好';
+  if (h < 18) return '下午好';
+  return '晚上好';
+}
+function miniBar(label, v, total, color){
+  const p = total ? Math.round(v / total * 100) : 0;
+  return `<div style="margin-bottom:12px">
+    <div class="row" style="justify-content:space-between;font-size:12.5px;margin-bottom:6px">
+      <span style="color:var(--ink2)">${label}</span><span style="font-weight:650">${v} 户</span>
+    </div>
+    <div style="height:7px;border-radius:99px;background:#f1f4f8;overflow:hidden">
+      <div style="width:${p}%;height:100%;border-radius:99px;background:${color}"></div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 视图：客户列表 ---------------- */
+function levelBadge(l){ return `<span class="badge lv-${esc(l)}">${esc(l === '待补充' ? '待定' : l + ' 类')}</span>`; }
+
+function filtered(){
+  const f = S.filter;
+  const q = f.q.trim().toLowerCase();
+  return DB.customers.filter(c => {
+    if (f.status !== '全部' && c.status !== f.status) return false;
+    if (f.level !== '全部' && c.level !== f.level) return false;
+    if (q && !(`${c.name}${c.phone}${c.community}${c.source}${c.product || ''}`.toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a, b) => b.lastFollowAt - a.lastFollowAt);
+}
+
+function CustomersView(){
+  return `
+  <div class="page">
+    <div class="hd">
+      <h1>客户</h1>
+      <div class="act">
+        <button class="icon-btn" data-act="go" data-to="/m/customers/new">${ic('plus', 19)}</button>
+      </div>
+    </div>
+    <div class="searchbar">
+      <div class="search">${ic('search', 17)}<input id="q" placeholder="搜索姓名 / 电话 / 楼盘" value="${esc(S.filter.q)}" /></div>
+    </div>
+    <div class="chips" id="statusChips">
+      ${['全部', ...STATUSES].map(s => `<button class="chip ${S.filter.status === s ? 'on' : ''}" data-act="status" data-v="${s}">${s}</button>`).join('')}
+    </div>
+    <div class="chips mini" id="levelChips">
+      ${['全部', 'A', 'B', 'C', '待补充'].map(l => `<button class="chip ${S.filter.level === l ? 'on' : ''}" data-act="level" data-v="${l}">${l === '全部' ? '不限意向' : (l === '待补充' ? '待定' : l + ' 类')}</button>`).join('')}
+    </div>
+    <div class="body" id="list">${listHtml()}</div>
+  </div>`;
+}
+
+function listHtml(){
+  const rows = filtered();
+  if (!rows.length) return `<div class="empty">没有符合条件的客户<br><span style="font-size:12px">换个筛选条件试试</span></div>`;
+  return rows.map(c => `
+    <div class="card cust" data-act="go" data-to="/m/customers/${c.id}">
+      ${avatar(c)}
+      <div class="grow">
+        <div class="name">${esc(c.name)} ${levelBadge(c.level)}</div>
+        <div class="meta"><span>${esc(c.community)}</span><span>·</span><span>${esc(c.source)}</span></div>
+        <div class="line2">
+          <span class="st st-${esc(c.status)}">${esc(c.status)}</span>
+          <span class="muted" style="font-size:11.5px">${esc(maskPhone(c.phone))}</span>
+          <span class="grow"></span>
+          <span class="muted" style="font-size:11.5px">${rel(c.lastFollowAt)}</span>
+        </div>
+      </div>
+      <div class="arrow">${ic('right', 17)}</div>
+    </div>`).join('');
+}
+
+/* ---------------- 视图：客户详情 ---------------- */
+function DetailView(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return `<div class="page"><div class="hd"><button class="back" data-act="back">${ic('back',19)}</button><h1>客户详情</h1></div><div class="empty">客户不存在或已删除</div></div>`;
+  const follows = (c.follows || []).slice().sort((a, b) => b.at - a.at);
+
+  return `
+  <div class="page" style="padding-bottom:96px">
+    <div class="dt-hd">
+      <div class="top"><button class="back" data-act="back">${ic('back',19)}</button><div class="grow"></div>
+        <button class="icon-btn" data-act="go" data-to="/m/customers/${esc(c.id)}/edit">${ic('edit',18)}</button>
+        <button class="icon-btn" data-act="delCustomer" data-id="${esc(c.id)}">${ic('trash',18)}</button>
+      </div>
+      <div class="nm">${esc(c.name)} ${levelBadge(c.level)}</div>
+      <div class="ph">${esc(maskPhone(c.phone))} · 承接：${esc(c.owner || '未分配')}</div>
+    </div>
+    <div class="body">
+      <div class="card">
+        <div class="kv">
+          <div class="k"><b>楼盘</b><span>${esc(c.community || '—')}</span></div>
+          <div class="k"><b>产品</b><span>${esc(c.product || '—')}</span></div>
+          <div class="k"><b>状态</b><span class="st st-${esc(c.status)}">${esc(c.status)}</span></div>
+          <div class="k"><b>来源渠道</b><span>${esc(c.source || '—')}</span></div>
+          <div class="k"><b>预算</b><span>${c.budget ? c.budget + ' 万' : '待补充'}</span></div>
+          <div class="k"><b>最后跟进</b><span>${rel(c.lastFollowAt)}</span></div>
+          <div class="k"><b>登记时间</b><span>${fmtDate(c.createdAt)}</span></div>
+        </div>
+      </div>
+
+      <div class="sec-title"><h2>跟进记录 ${follows.length ? `(${follows.length})` : ''}</h2><span class="more" data-act="follow">+ 记一笔</span></div>
+      <div class="card timeline">
+        ${follows.length ? follows.map((f, i) => `
+          <div class="tl ${i === 0 ? 'first' : ''}">
+            <span class="dot"></span>
+            <div class="tt">${fmtTime(f.at)} <span class="ty">${esc(f.type || '跟进')}</span></div>
+            <div class="tx">${esc(f.text)}</div>
+            ${f.next ? `<div class="nx">下一步：${esc(f.next)}</div>` : ''}
+          </div>`).join('') : `<div class="empty">还没有跟进记录</div>`}
+      </div>
+    </div>
+
+    <div class="actbar">
+      <button class="btn ghost" data-act="call">${ic('phone', 18)} 拨打</button>
+      <button class="btn primary" data-act="follow">${ic('plus', 19)} 记录跟进</button>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 视图：新增 / 编辑客户 ---------------- */
+function CustomerForm(c, isEdit){
+  const v = c || {};
+  const lv = v.level || 'A';
+  const area = isEdit
+    ? `备注（会追加成一条跟进）`
+    : `首次跟进备注`;
+  return `
+  <div class="form">
+    <div class="field"><label>客户姓名</label><input id="f_name" placeholder="如：王海燕" value="${esc(v.name || '')}" /></div>
+    <div class="field"><label>电话 / 微信</label><input id="f_phone" inputmode="tel" placeholder="手机号" value="${esc(v.phone || '')}" /></div>
+    <div class="field"><label>楼盘 / 小区</label><input id="f_comm" placeholder="如：万科城·3期" value="${esc(v.community || '')}" /></div>
+    <div class="field"><label>产品</label><input id="f_product" placeholder="手动填写，如 岩板台面 / 全屋定制" value="${esc(v.product || '')}" /></div>
+    <div class="field"><label>来源渠道</label>
+      <select id="f_src">${SOURCES.map(s => `<option ${v.source === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    </div>
+    <div class="field"><label>意向等级</label>
+      <div class="seg" id="seg_level">
+        ${LEVELS.map(l => `<button data-act="picklevel" data-v="${l}" class="${lv === l ? 'on' : ''}">${l === '待补充' ? '待定' : l + ' 类'}</button>`).join('')}
+      </div>
+    </div>
+    <div class="field"><label>客户状态</label>
+      <select id="f_status">${STATUSES.map(s => `<option ${v.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    </div>
+    <div class="field"><label>预算（万元）</label><input id="f_budget" inputmode="decimal" placeholder="选填，如 18" value="${v.budget ? v.budget : ''}" /></div>
+    <div class="field"><label>${area}</label><textarea id="f_note" placeholder="客户需求、装修进度、比较了哪些品牌……"></textarea></div>
+    <div style="height:14px"></div>
+    <button class="btn primary" style="width:100%" data-act="saveCustomer" data-id="${esc(v.id || '')}">${isEdit ? '保存修改' : '保存客户'}</button>
+    ${isEdit ? `<button class="btn" style="width:100%;margin-top:10px;color:var(--bad);background:#fff;border:1px solid var(--line)" data-act="delCustomer" data-id="${esc(v.id)}">删除这位客户</button>` : ''}
+    <div style="height:20px"></div>
+  </div>`;
+}
+
+function NewView(){
+  return `
+  <div class="page">
+    <div class="hd"><button class="back" data-act="back">${ic('back',19)}</button><h1>客户登记</h1></div>
+    ${CustomerForm(null, false)}
+  </div>`;
+}
+
+function EditView(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return `<div class="page"><div class="hd"><button class="back" data-act="back">${ic('back',19)}</button><h1>编辑客户</h1></div><div class="empty">客户不存在或已删除</div></div>`;
+  return `
+  <div class="page">
+    <div class="hd"><button class="back" data-act="back">${ic('back',19)}</button><h1>编辑客户</h1></div>
+    ${CustomerForm(c, true)}
+  </div>`;
+}
+
+/* ---------------- 视图：待办 ---------------- */
+function TasksView(){
+  const list = DB.customers
+    .filter(c => ['未进店','已进店','跟进中','已交定'].includes(c.status))
+    .sort((a, b) => a.lastFollowAt - b.lastFollowAt);
+  const over = list.filter(c => now - c.lastFollowAt > 3 * DAY);
+  const normal = list.filter(c => now - c.lastFollowAt <= 3 * DAY);
+
+  return `
+  <div class="page">
+    <div class="hd"><h1>待办跟进</h1><span class="sub">${list.length}</span></div>
+    <div class="body">
+      <div class="sec-title"><h2>超期未跟进</h2><span class="more" style="color:var(--bad)">${over.length} 户</span></div>
+      <div class="card">
+        ${over.length ? over.map(c => todoRow(c, true)).join('') : `<div class="empty">没有超期客户，节奏不错</div>`}
+      </div>
+      <div class="sec-title"><h2>近期需跟进</h2><span class="more">${normal.length} 户</span></div>
+      <div class="card">
+        ${normal.length ? normal.map(c => todoRow(c, false)).join('') : `<div class="empty">暂无</div>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+function todoRow(c, isOver){
+  return `<div class="todo" data-act="go" data-to="/m/customers/${c.id}">
+    ${avatar(c)}
+    <div class="grow">
+      <div class="t ellip">${esc(c.name)} <span class="st st-${esc(c.status)}">${esc(c.status)}</span></div>
+      <div class="d">${esc(c.community)} · <span class="${isOver ? 'overdue' : ''}">${rel(c.lastFollowAt)}跟进</span></div>
+    </div>
+    <div class="arrow">${ic('right', 17)}</div>
+  </div>`;
+}
+
+/* ---------------- 视图：我的 ---------------- */
+function MineView(){
+  const me = S.session || { name:'', role:'店长' };
+  return `
+  <div class="page">
+    <div class="me-hd">
+      ${avatar({ name: me.name || '我' }, false)}
+      <div class="grow">
+        <div style="font-size:18px;font-weight:680">${esc(me.name || '我的工作台')}</div>
+        <div style="font-size:12px;color:#ffffff9e;margin-top:4px">${esc(me.role || '店长')} · 演示门店</div>
+      </div>
+    </div>
+    <div class="me-list">
+      <div class="me-item" data-act="go" data-to="/m/customers">
+        <div class="ic">${ic('users', 17)}</div><span class="grow">我的客户</span>
+        <span class="muted" style="font-size:12px">${DB.customers.length} 户</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="go" data-to="/m/tasks">
+        <div class="ic">${ic('check', 17)}</div><span class="grow">待办跟进</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="go" data-to="/m/customers/new">
+        <div class="ic">${ic('plus', 17)}</div><span class="grow">客户登记</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="export">
+        <div class="ic">${ic('import', 17)}</div><span class="grow">导出数据（JSON）</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="importPick">
+        <div class="ic">${ic('import', 17)}</div><span class="grow">导入数据（JSON）</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="reset">
+        <div class="ic">${ic('clock', 17)}</div><span class="grow">恢复演示数据</span>${ic('right', 15)}
+      </div>
+      <div class="me-item" data-act="clearAll" style="color:var(--bad)">
+        <div class="ic" style="color:var(--bad);background:#fdecec">${ic('trash', 17)}</div><span class="grow">清空所有客户</span>${ic('right', 15)}
+      </div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:#a9b2bd;padding:22px 0 24px">
+      个人复刻版 · 数据仅存本机<br>v1.2 · 可编辑 / 可删除
+    </div>
+    <input type="file" id="impFile" accept=".json,application/json" style="display:none" />
+  </div>`;
+}
+
+/* ---------------- 弹层：记录跟进 ---------------- */
+function FollowSheet(id){
+  const c = DB.customers.find(x => x.id === id);
+  return `
+  <div class="mask" data-act="closeModal">
+    <div class="sheet" data-stop="1">
+      <div class="sh"><span>记录跟进 · ${esc((c && c.name) || '')}</span><span class="x" data-act="closeModal">取消</span></div>
+      <div class="form" style="padding:0 18px">
+        <div class="field"><label>跟进方式</label>
+          <div class="seg" id="seg_type">
+            ${['电话','微信','到店','上门'].map((t, i) => `<button data-act="picktype" data-v="${t}" class="${i === 0 ? 'on' : ''}">${t}</button>`).join('')}
+          </div>
+        </div>
+        <div class="field"><label>跟进内容</label><textarea id="f_text" placeholder="客户说了什么、看了什么、顾虑是什么……"></textarea></div>
+        <div class="field"><label>下一步动作</label><input id="f_next" placeholder="如：明天再确认量尺时间" /></div>
+        <div class="field"><label>同步客户状态</label>
+          <select id="f_state">${STATUSES.map(s => `<option ${(c && c.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        </div>
+        <div style="height:14px"></div>
+        <button class="btn primary" style="width:100%" data-act="saveFollow" data-id="${id}">保存跟进</button>
+        <div style="height:10px"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 渲染 ---------------- */
+function render(){
+  const r = route();
+  const app = document.getElementById('app');
+
+  // 无登录：首页直达
+  if (r === '/' || r === '/login') { location.replace('#/m/home'); return; }
+
+  let html = '', tab = '';
+  if (r === '/m/home') {
+    html = HomeView(); tab = 'home';
+  } else if (r === '/m/customers') {
+    html = CustomersView(); tab = 'customers';
+  } else if (r === '/m/customers/new') {
+    html = NewView();
+  } else if (/^\/m\/customers\/[^/]+\/edit$/.test(r)) {
+    html = EditView(r.split('/')[3]);
+  } else if (/^\/m\/customers\/[^/]+$/.test(r)) {
+    html = DetailView(r.split('/').pop());
+  } else if (r === '/m/tasks') {
+    html = TasksView(); tab = 'tasks';
+  } else if (r === '/m/mine') {
+    html = MineView(); tab = 'mine';
+  } else {
+    html = `<div class="page"><div class="empty" style="padding-top:120px">页面不存在<br><br><a href="#/m/home" style="color:var(--navy-600)">回到首页</a></div></div>`;
+  }
+
+  app.innerHTML = html + (tab ? tabbar(tab) : '') + (S.modal ? (S.modal.type === 'follow' ? FollowSheet(S.modal.id) : '') : '');
+  window.scrollTo(0, 0);
+}
+
+function tabbar(active){
+  const items = [
+    ['home', '首页', 'home', '/m/home'],
+    ['customers', '客户', 'users', '/m/customers'],
+    ['tasks', '待办', 'check', '/m/tasks'],
+    ['mine', '我的', 'user', '/m/mine'],
+  ];
+  const dueBadge = DB.customers.filter(c => ['未进店','已进店','跟进中'].includes(c.status) && now - c.lastFollowAt > 3 * DAY).length;
+  return `<div class="tabbar">${items.map(([k, label, icon, to]) => `
+    <button class="tab ${active === k ? 'on' : ''}" data-act="go" data-to="${to}">
+      ${ic(icon, 21, active === k ? 2 : 1.7)}<span>${label}</span>
+      ${k === 'tasks' && dueBadge ? `<span class="dot-badge">${dueBadge > 99 ? '99+' : dueBadge}</span>` : ''}
+    </button>`).join('')}</div>`;
+}
+
+/* ---------------- 事件 ---------------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  const id = el.dataset.id;
+  // 点击弹层内部空白处，不应触发遮罩关闭
+  if (act === 'closeModal' && e.target.closest('.sheet')) return;
+
+  switch (act) {
+    case 'go': e.preventDefault(); nav(el.dataset.to); break;
+    case 'back': history.length > 1 ? history.back() : nav('/m/home'); break;
+    case 'status': S.filter.status = el.dataset.v; render(); break;
+    case 'level': S.filter.level = el.dataset.v; render(); break;
+    case 'picklevel': {
+      [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+      break;
+    }
+    case 'picktype': {
+      [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+      break;
+    }
+    case 'follow': S.modal = { type:'follow', id: route().split('/').pop() }; render(); break;
+    case 'closeModal': S.modal = null; render(); break;
+    case 'saveFollow': saveFollow(id); break;
+    case 'saveCustomer': saveCustomer(id); break;
+    case 'delCustomer': deleteCustomer(id); break;
+    case 'importPick': { const f = document.getElementById('impFile'); if (f) f.click(); break; }
+    case 'call': {
+      const c = DB.customers.find(x => x.id === route().split('/').pop());
+      if (c) location.href = 'tel:' + c.phone;
+      toast('已调起拨号 · ' + maskPhone((c && c.phone) || ''));
+      break;
+    }
+    case 'edit': toast('编辑功能在下个版本开放'); break;
+    case 'export': exportData(); break;
+    case 'clearAll': {
+      if (!confirm('清空所有客户数据？不可恢复，建议先「导出数据」备份。')) break;
+      DB = { customers: [], seededAt: Date.now() };
+      persist();
+      render();
+      toast('已清空，可以开始录入自己的客户');
+      break;
+    }    case 'reset': resetDemo(); break;
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') {
+    S.filter.q = e.target.value;
+    const list = document.getElementById('list');
+    if (list) list.innerHTML = listHtml();
+  }
+});
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'impFile' && e.target.files && e.target.files[0]) {
+    importData(e.target.files[0]);
+    e.target.value = '';
+  }
+});
+
+function saveFollow(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return;
+  const text = document.getElementById('f_text').value.trim();
+  if (!text) { toast('请填写跟进内容'); return; }
+  const typeEl = document.querySelector('#seg_type .on');
+  const type = (typeEl && typeEl.dataset.v) || '电话';
+  const next = document.getElementById('f_next').value.trim();
+  const state = document.getElementById('f_state').value;
+  c.follows = c.follows || [];
+  c.follows.push({ at: Date.now(), type, text, next });
+  c.lastFollowAt = Date.now();
+  c.status = state;
+  persist();
+  S.modal = null;
+  render();
+  toast('跟进已记录');
+}
+
+function saveCustomer(editId){
+  const name = document.getElementById('f_name').value.trim();
+  if (!name) { toast('请填写客户姓名'); return; }
+  const lvEl = document.querySelector('#seg_level .on');
+  const fields = {
+    name: name,
+    phone: document.getElementById('f_phone').value.trim() || '未填写',
+    community: document.getElementById('f_comm').value.trim() || '未填写',
+    product: document.getElementById('f_product').value.trim(),
+    source: document.getElementById('f_src').value,
+    level: (lvEl && lvEl.dataset.v) || '待补充',
+    status: document.getElementById('f_status').value,
+    budget: Number(document.getElementById('f_budget').value) || 0,
+  };
+  const note = document.getElementById('f_note').value.trim();
+
+  if (editId) {
+    const c = DB.customers.find(x => x.id === editId);
+    if (!c) { toast('客户已不存在'); return; }
+    Object.keys(fields).forEach(k => { c[k] = fields[k]; });
+    if (note) {
+      c.follows = c.follows || [];
+      c.follows.push({ at: Date.now(), type:'备注', text: note, next:'' });
+      c.lastFollowAt = Date.now();
+    }
+    persist();
+    nav('/m/customers/' + c.id);
+    toast('已保存修改');
+    return;
+  }
+
+  const c = Object.assign({
+    id: 'c' + Date.now(),
+    gender: '',
+    owner: (S.session && S.session.name) || '我',
+    createdAt: Date.now(),
+    lastFollowAt: Date.now(),
+    follows: [],
+  }, fields);
+  if (note) c.follows.push({ at: Date.now(), type:'登记', text: note, next: '' });
+  DB.customers.unshift(c);
+  persist();
+  nav('/m/customers/' + c.id);
+  toast('客户已登记');
+}
+
+function deleteCustomer(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return;
+  if (!confirm('确定删除「' + c.name + '」？删除后不可恢复。')) return;
+  DB.customers = DB.customers.filter(x => x.id !== id);
+  persist();
+  nav('/m/customers');
+  render();
+  toast('客户已删除');
+}
+
+function importData(file){
+  const reader = new FileReader();
+  reader.onload = function(){
+    let data = null;
+    try { data = JSON.parse(reader.result); } catch (e) { toast('文件解析失败'); return; }
+    const list = data && data.customers;
+    if (!Array.isArray(list)) { toast('这不是本应用的备份文件'); return; }
+    if (!confirm('将用备份里的 ' + list.length + ' 位客户覆盖当前数据，确定吗？')) return;
+    DB = { customers: list, seededAt: Date.now() };
+    persist();
+    render();
+    toast('已导入 ' + list.length + ' 位客户');
+  };
+  reader.readAsText(file);
+}
+
+function exportData(){
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bdcrm-backup-${fmtDate(Date.now())}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('已导出备份');
+}
+
+function resetDemo(){
+  if (!confirm('将清空当前数据并恢复演示客户，确定吗？')) return;
+  DB = { customers: seed(), seededAt: Date.now() };
+  persist();
+  render();
+  toast('已恢复演示数据');
+}
+
+/* ---------------- 启动 ---------------- */
+window.addEventListener('hashchange', render);
+if (!location.hash || location.hash === '#/login') location.replace('#/m/home');
+render();
+</script>
+</body>
+</html>
