@@ -70,6 +70,20 @@
   .st-已流失{color:#d64545;background:#fdecec;border-color:#f8d7d7}
   .st-无效{color:#8d98a6;background:#f3f5f8;border-color:#e4e9ef;text-decoration:line-through}
 
+  .due{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:1.5px 7px;border-radius:6px;font-weight:650;white-space:nowrap}
+  .due-overdue{background:#fdecec;color:#c23b3b}
+  .due-today{background:#fdf3e2;color:#a86a12}
+  .due-soon{background:#eaf1f8;color:#1e4d7d}
+  .due-future{background:#f4f6f9;color:#7b8794}
+  .due-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .due-banner{margin:0 14px 0;padding:11px 14px;border-radius:12px;font-size:13px;display:flex;align-items:center;gap:8px}
+  .due-banner.bad{background:#fdecec;color:#b43232;border:1px solid #f7c9c9}
+  .due-banner.today{background:#fdf3e2;color:#96601a;border:1px solid #f2ddb5}
+  .due-banner.ok{background:#eaf1f8;color:#1e4d7d;border:1px solid #d9e6f2}
+  .days-pick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .days-pick button{flex:1;min-width:58px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink2)}
+  .days-pick button.on{border-color:var(--navy-800);background:var(--navy-800);color:#fff;font-weight:600}
+
   .avatar{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:650;flex:0 0 auto}
   .avatar.sm{width:30px;height:30px;border-radius:9px;font-size:12px}
 
@@ -302,7 +316,8 @@ function seed(){
       follows:[ { at:ago(30), type:'电话', text:'号码是空号，标记无效。', next:'' } ] }
   ];
   const products = ['岩板台面','全屋定制','卫浴洁具','瓷砖','木门','地板','全屋定制','岩板台面','卫浴洁具','瓷砖','木门','地板'];
-  return base.map((c, i) => mk({ createdAt: ago(20 - i), product: products[i] || '', ...c }, i));
+  const cycles = [3, 5, 7, 3, 5, 30, 3, 7, 5, 3, 7, 30];
+  return base.map((c, i) => mk({ createdAt: ago(20 - i), product: products[i] || '', followDays: cycles[i] || 3, ...c }, i));
 }
 
 let DB = store.get(K.data, null);
@@ -310,6 +325,8 @@ if (!DB || !Array.isArray(DB.customers)) {
   DB = { customers: seed(), seededAt: now };
   store.set(K.data, DB);
 }
+// 老数据补「跟进周期」
+DB.customers.forEach(c => { if (!(Number(c.followDays) > 0)) c.followDays = 3; });
 
 const S = {
   session: { name:'', role:'店长' },
@@ -342,6 +359,21 @@ function rel(ts){
   if (d < 30) return Math.floor(d / 7) + ' 周前';
   return fmtDate(ts);
 }
+
+/* ---------- 跟进周期 / 到期计算 ---------- */
+function startOfDay(ts){ const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function followDaysOf(c){ const n = Number(c && c.followDays); return n > 0 ? Math.round(n) : 3; }
+function dueAt(c){ return (c.lastFollowAt || c.createdAt || now) + followDaysOf(c) * DAY; }
+function dueInfo(c){
+  const diff = Math.round((startOfDay(dueAt(c)) - startOfDay(now)) / DAY);
+  if (diff < 0) return { diff: diff, text: '逾期 ' + (-diff) + ' 天', cls: 'overdue' };
+  if (diff === 0) return { diff: diff, text: '今天该跟', cls: 'today' };
+  if (diff === 1) return { diff: diff, text: '明天该跟', cls: 'soon' };
+  return { diff: diff, text: '还有 ' + diff + ' 天', cls: 'future' };
+}
+function isDue(c){ return dueInfo(c).diff <= 0; }
+function isActive(c){ return ['未进店', '已进店', '跟进中', '已交定'].indexOf(c.status) > -1; }
+function dueChip(c){ const i = dueInfo(c); return '<span class="due due-' + i.cls + '">' + i.text + '</span>'; }
 function maskPhone(p){ return String(p).replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2'); }
 
 const AV_COLORS = ['#1e4d7d','#8a6d1f','#2f7d5b','#8c4a3f','#4a5a8c','#7a4b7d','#3d6b74','#6b5a33'];
@@ -381,8 +413,9 @@ function currentTab(){
 /* ---------------- 视图：首页 ---------------- */
 function HomeView(){
   const cs = DB.customers;
-  const active = cs.filter(c => ['未进店','已进店','跟进中'].includes(c.status));
-  const due = active.slice().sort((a, b) => a.lastFollowAt - b.lastFollowAt).slice(0, 4);
+  const active = cs.filter(isActive);
+  const dueAll = active.filter(isDue).sort((a, b) => dueAt(a) - dueAt(b));
+  const due = dueAll.slice(0, 4);
   const monthDeal = cs.filter(c => c.status === '已成交').length;
   const todayNew = cs.filter(c => now - c.createdAt < DAY).length;
   const name = (S.session && S.session.name) || '';
@@ -410,17 +443,17 @@ function HomeView(){
     </div>
 
     <div class="body">
-      <div class="sec-title"><h2>今日待跟进</h2><span class="more" data-act="go" data-to="/m/tasks">全部 ${active.length} 户 ›</span></div>
+      <div class="sec-title"><h2>今天该跟</h2><span class="more" data-act="go" data-to="/m/tasks">${dueAll.length} 户待跟 ›</span></div>
       <div class="card">
         ${due.length ? due.map(c => `
           <div class="todo" data-act="go" data-to="/m/customers/${c.id}">
             ${avatar(c)}
             <div class="grow">
               <div class="t ellip">${esc(c.name)} <span class="tag">${esc(c.community)}</span></div>
-              <div class="d">${levelBadge(c.level)} <span class="${now - c.lastFollowAt > 3 * DAY ? 'overdue' : ''}">${rel(c.lastFollowAt)}跟进</span></div>
+              <div class="d">${levelBadge(c.level)} ${dueChip(c)} <span class="muted" style="font-size:11px">最后 ${rel(c.lastFollowAt)}</span></div>
             </div>
             <div class="arrow">${ic('right', 17)}</div>
-          </div>`).join('') : `<div class="empty">今天没有待跟进，去登记一位新客户吧</div>`}
+          </div>`).join('') : `<div class="empty">今天没有到期的客户，节奏不错</div>`}
       </div>
 
       <div class="sec-title"><h2>经营概览</h2><span class="more">本月</span></div>
@@ -503,7 +536,7 @@ function listHtml(){
           <span class="st st-${esc(c.status)}">${esc(c.status)}</span>
           <span class="muted" style="font-size:11.5px">${esc(maskPhone(c.phone))}</span>
           <span class="grow"></span>
-          <span class="muted" style="font-size:11.5px">${rel(c.lastFollowAt)}</span>
+          ${isActive(c) ? dueChip(c) : `<span class="muted" style="font-size:11.5px">${rel(c.lastFollowAt)}</span>`}
         </div>
       </div>
       <div class="arrow">${ic('right', 17)}</div>
@@ -515,6 +548,10 @@ function DetailView(id){
   const c = DB.customers.find(x => x.id === id);
   if (!c) return `<div class="page"><div class="hd"><button class="back" data-act="back">${ic('back',19)}</button><h1>客户详情</h1></div><div class="empty">客户不存在或已删除</div></div>`;
   const follows = (c.follows || []).slice().sort((a, b) => b.at - a.at);
+  const di = dueInfo(c);
+  const banner = (isActive(c) && di.diff <= 0)
+    ? `<div class="due-banner ${di.diff < 0 ? 'bad' : 'today'}" style="margin-bottom:12px">${di.diff < 0 ? '已逾期 ' + (-di.diff) + ' 天' : '今天该跟'} · 计划 ${fmtDate(dueAt(c))}（周期 ${followDaysOf(c)} 天）</div>`
+    : '';
 
   return `
   <div class="page" style="padding-bottom:96px">
@@ -527,6 +564,7 @@ function DetailView(id){
       <div class="ph">${esc(maskPhone(c.phone))} · 承接：${esc(c.owner || '未分配')}</div>
     </div>
     <div class="body">
+      ${banner}
       <div class="card">
         <div class="kv">
           <div class="k"><b>楼盘</b><span>${esc(c.community || '—')}</span></div>
@@ -535,6 +573,7 @@ function DetailView(id){
           <div class="k"><b>来源渠道</b><span>${esc(c.source || '—')}</span></div>
           <div class="k"><b>预算</b><span>${c.budget ? c.budget + ' 万' : '待补充'}</span></div>
           <div class="k"><b>最后跟进</b><span>${rel(c.lastFollowAt)}</span></div>
+          <div class="k"><b>下次跟进</b><span class="due-row">${fmtDate(dueAt(c))} ${dueChip(c)}<a data-act="editDays" data-id="${esc(c.id)}" style="font-size:11px;color:var(--navy-600);margin-left:2px">改</a></span></div>
           <div class="k"><b>登记时间</b><span>${fmtDate(c.createdAt)}</span></div>
         </div>
       </div>
@@ -582,6 +621,13 @@ function CustomerForm(c, isEdit){
     <div class="field"><label>客户状态</label>
       <select id="f_status">${STATUSES.map(s => `<option ${v.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
     </div>
+    <div class="field"><label>跟进周期（天）</label>
+      <input id="f_followdays" inputmode="numeric" value="${followDaysOf(v)}" />
+      <div class="days-pick" id="seg_cycle">
+        ${[3, 5, 7, 15, 30].map(d => `<button data-act="pickcycle" data-v="${d}" class="${followDaysOf(v) === d ? 'on' : ''}">${d} 天</button>`).join('')}
+      </div>
+      <div class="hint">下次跟进 = 上次跟进时间 + 这里的天数</div>
+    </div>
     <div class="field"><label>预算（万元）</label><input id="f_budget" inputmode="decimal" placeholder="选填，如 18" value="${v.budget ? v.budget : ''}" /></div>
     <div class="field"><label>${area}</label><textarea id="f_note" placeholder="客户需求、装修进度、比较了哪些品牌……"></textarea></div>
     <div style="height:14px"></div>
@@ -611,34 +657,46 @@ function EditView(id){
 
 /* ---------------- 视图：待办 ---------------- */
 function TasksView(){
-  const list = DB.customers
-    .filter(c => ['未进店','已进店','跟进中','已交定'].includes(c.status))
-    .sort((a, b) => a.lastFollowAt - b.lastFollowAt);
-  const over = list.filter(c => now - c.lastFollowAt > 3 * DAY);
-  const normal = list.filter(c => now - c.lastFollowAt <= 3 * DAY);
+  const rows = DB.customers.filter(isActive).map(c => ({ c: c, i: dueInfo(c) }));
+  const overdue = rows.filter(x => x.i.diff < 0).sort((a, b) => a.i.diff - b.i.diff);
+  const today = rows.filter(x => x.i.diff === 0);
+  const week = rows.filter(x => x.i.diff > 0 && x.i.diff <= 7).sort((a, b) => a.i.diff - b.i.diff);
+  const later = rows.filter(x => x.i.diff > 7).sort((a, b) => a.i.diff - b.i.diff);
 
   return `
   <div class="page">
-    <div class="hd"><h1>待办跟进</h1><span class="sub">${list.length}</span></div>
+    <div class="hd"><h1>待办跟进</h1><span class="sub">${rows.length}</span></div>
     <div class="body">
-      <div class="sec-title"><h2>超期未跟进</h2><span class="more" style="color:var(--bad)">${over.length} 户</span></div>
+      <div class="sec-title"><h2>已逾期</h2><span class="more" style="color:var(--bad)">${overdue.length} 户</span></div>
       <div class="card">
-        ${over.length ? over.map(c => todoRow(c, true)).join('') : `<div class="empty">没有超期客户，节奏不错</div>`}
+        ${overdue.length ? overdue.map(x => todoRow(x.c)).join('') : `<div class="empty">没有逾期客户，节奏不错</div>`}
       </div>
-      <div class="sec-title"><h2>近期需跟进</h2><span class="more">${normal.length} 户</span></div>
+
+      <div class="sec-title"><h2>今天该跟</h2><span class="more" style="color:var(--warn)">${today.length} 户</span></div>
       <div class="card">
-        ${normal.length ? normal.map(c => todoRow(c, false)).join('') : `<div class="empty">暂无</div>`}
+        ${today.length ? today.map(x => todoRow(x.c)).join('') : `<div class="empty">今天没有到期的</div>`}
       </div>
+
+      <div class="sec-title"><h2>7 天内</h2><span class="more">${week.length} 户</span></div>
+      <div class="card">
+        ${week.length ? week.map(x => todoRow(x.c)).join('') : `<div class="empty">暂无</div>`}
+      </div>
+
+      ${later.length ? `
+      <div class="sec-title"><h2>更久以后</h2><span class="more">${later.length} 户</span></div>
+      <div class="card">
+        ${later.map(x => todoRow(x.c)).join('')}
+      </div>` : ''}
     </div>
   </div>`;
 }
 
-function todoRow(c, isOver){
+function todoRow(c){
   return `<div class="todo" data-act="go" data-to="/m/customers/${c.id}">
     ${avatar(c)}
     <div class="grow">
       <div class="t ellip">${esc(c.name)} <span class="st st-${esc(c.status)}">${esc(c.status)}</span></div>
-      <div class="d">${esc(c.community)} · <span class="${isOver ? 'overdue' : ''}">${rel(c.lastFollowAt)}跟进</span></div>
+      <div class="d">计划 ${fmtDate(dueAt(c))} · ${dueChip(c)} · 周期 ${followDaysOf(c)} 天</div>
     </div>
     <div class="arrow">${ic('right', 17)}</div>
   </div>`;
@@ -681,7 +739,7 @@ function MineView(){
       </div>
     </div>
     <div style="text-align:center;font-size:11px;color:#a9b2bd;padding:22px 0 24px">
-      个人复刻版 · 数据仅存本机<br>v1.2 · 可编辑 / 可删除
+      个人复刻版 · 数据仅存本机<br>v1.3 · 跟进周期提醒
     </div>
     <input type="file" id="impFile" accept=".json,application/json" style="display:none" />
   </div>`;
@@ -702,6 +760,13 @@ function FollowSheet(id){
         </div>
         <div class="field"><label>跟进内容</label><textarea id="f_text" placeholder="客户说了什么、看了什么、顾虑是什么……"></textarea></div>
         <div class="field"><label>下一步动作</label><input id="f_next" placeholder="如：明天再确认量尺时间" /></div>
+        <div class="field"><label>下次多久跟进（天）</label>
+          <input id="f_days" inputmode="numeric" value="${followDaysOf(c)}" />
+          <div class="days-pick" id="seg_days">
+            ${[3, 5, 7, 15, 30].map(d => `<button data-act="pickdays" data-v="${d}" class="${followDaysOf(c) === d ? 'on' : ''}">${d} 天</button>`).join('')}
+          </div>
+          <div class="hint">保存后：下次跟进 = 今天 + 天数</div>
+        </div>
         <div class="field"><label>同步客户状态</label>
           <select id="f_state">${STATUSES.map(s => `<option ${(c && c.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
         </div>
@@ -713,7 +778,42 @@ function FollowSheet(id){
   </div>`;
 }
 
-/* ---------------- 渲染 ---------------- */
+/* ---------------- 弹层：改跟进周期 ---------------- */
+function DaysSheet(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return '';
+  const dd = followDaysOf(c);
+  return `
+  <div class="mask" data-act="closeModal">
+    <div class="sheet" data-stop="1">
+      <div class="sh"><span>跟进周期 · ${esc(c.name)}</span><span class="x" data-act="closeModal">取消</span></div>
+      <div class="form" style="padding:0 18px">
+        <div class="field"><label>上次跟进后，几天再跟一次</label>
+          <input id="d_days" inputmode="numeric" value="${dd}" />
+          <div class="days-pick" id="seg_days2">
+            ${[3, 5, 7, 15, 30].map(d => `<button data-act="pickdays2" data-v="${d}" class="${dd === d ? 'on' : ''}">${d} 天</button>`).join('')}
+          </div>
+          <div class="hint">上次跟进 ${fmtDate(c.lastFollowAt)}，保存后下次跟进 = 那天 + 天数</div>
+        </div>
+        <div style="height:8px"></div>
+        <button class="btn primary" style="width:100%" data-act="saveDays" data-id="${id}">保存</button>
+        <div style="height:10px"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function saveDays(id){
+  const c = DB.customers.find(x => x.id === id);
+  if (!c) return;
+  const el = document.getElementById('d_days');
+  const n = Math.max(1, Math.round(Number(el && el.value) || 3));
+  c.followDays = n;
+  persist();
+  S.modal = null;
+  render();
+  toast('周期已改为 ' + n + ' 天 · 下次 ' + fmtDate(dueAt(c)));
+}
 function render(){
   const r = route();
   const app = document.getElementById('app');
@@ -740,7 +840,7 @@ function render(){
     html = `<div class="page"><div class="empty" style="padding-top:120px">页面不存在<br><br><a href="#/m/home" style="color:var(--navy-600)">回到首页</a></div></div>`;
   }
 
-  app.innerHTML = html + (tab ? tabbar(tab) : '') + (S.modal ? (S.modal.type === 'follow' ? FollowSheet(S.modal.id) : '') : '');
+  app.innerHTML = html + (tab ? tabbar(tab) : '') + (S.modal ? (S.modal.type === 'follow' ? FollowSheet(S.modal.id) : (S.modal.type === 'days' ? DaysSheet(S.modal.id) : '')) : '');
   window.scrollTo(0, 0);
 }
 
@@ -751,7 +851,7 @@ function tabbar(active){
     ['tasks', '待办', 'check', '/m/tasks'],
     ['mine', '我的', 'user', '/m/mine'],
   ];
-  const dueBadge = DB.customers.filter(c => ['未进店','已进店','跟进中'].includes(c.status) && now - c.lastFollowAt > 3 * DAY).length;
+  const dueBadge = DB.customers.filter(c => isActive(c) && isDue(c)).length;
   return `<div class="tabbar">${items.map(([k, label, icon, to]) => `
     <button class="tab ${active === k ? 'on' : ''}" data-act="go" data-to="${to}">
       ${ic(icon, 21, active === k ? 2 : 1.7)}<span>${label}</span>
@@ -783,6 +883,29 @@ document.addEventListener('click', e => {
       el.classList.add('on');
       break;
     }
+    case 'pickcycle': {
+      const inp = document.getElementById('f_followdays');
+      if (inp) inp.value = el.dataset.v;
+      [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+      break;
+    }
+    case 'pickdays': {
+      const inp = document.getElementById('f_days');
+      if (inp) inp.value = el.dataset.v;
+      [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+      break;
+    }
+    case 'pickdays2': {
+      const inp = document.getElementById('d_days');
+      if (inp) inp.value = el.dataset.v;
+      [...el.parentNode.children].forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+      break;
+    }
+    case 'editDays': S.modal = { type:'days', id: el.dataset.id }; render(); break;
+    case 'saveDays': saveDays(el.dataset.id); break;
     case 'follow': S.modal = { type:'follow', id: route().split('/').pop() }; render(); break;
     case 'closeModal': S.modal = null; render(); break;
     case 'saveFollow': saveFollow(id); break;
@@ -832,14 +955,17 @@ function saveFollow(id){
   const type = (typeEl && typeEl.dataset.v) || '电话';
   const next = document.getElementById('f_next').value.trim();
   const state = document.getElementById('f_state').value;
+  const daysEl = document.getElementById('f_days');
+  const days = Math.max(1, Math.round(Number(daysEl && daysEl.value) || 3));
   c.follows = c.follows || [];
   c.follows.push({ at: Date.now(), type, text, next });
   c.lastFollowAt = Date.now();
+  c.followDays = days;
   c.status = state;
   persist();
   S.modal = null;
   render();
-  toast('跟进已记录');
+  toast('已记录 · 下次跟进 ' + fmtDate(dueAt(c)));
 }
 
 function saveCustomer(editId){
@@ -855,6 +981,7 @@ function saveCustomer(editId){
     level: (lvEl && lvEl.dataset.v) || '待补充',
     status: document.getElementById('f_status').value,
     budget: Number(document.getElementById('f_budget').value) || 0,
+    followDays: Math.max(1, Math.round(Number(document.getElementById('f_followdays').value) || 3)),
   };
   const note = document.getElementById('f_note').value.trim();
 
